@@ -1,0 +1,421 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isWebinarOwner(webinarId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/webinars/$(webinarId)) &&
+        get(/databases/$(database)/documents/webinars/$(webinarId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidRoiDefaults(roi) {
+      return roi is map &&
+        roi.keys().hasAll([
+          'monthlyTraffic',
+          'conversionRate',
+          'offerPrice',
+          'adSpend',
+          'fulfillmentCostPerUnit',
+          'platformFeePercent'
+        ]) &&
+        roi.keys().hasOnly([
+          'monthlyTraffic',
+          'conversionRate',
+          'offerPrice',
+          'adSpend',
+          'fulfillmentCostPerUnit',
+          'platformFeePercent'
+        ]) &&
+        roi.monthlyTraffic is number && roi.monthlyTraffic >= 0 && roi.monthlyTraffic <= 100000000 &&
+        roi.conversionRate is number && roi.conversionRate >= 0 && roi.conversionRate <= 100 &&
+        roi.offerPrice is number && roi.offerPrice >= 0 && roi.offerPrice <= 10000000 &&
+        roi.adSpend is number && roi.adSpend >= 0 && roi.adSpend <= 100000000 &&
+        roi.fulfillmentCostPerUnit is number && roi.fulfillmentCostPerUnit >= 0 && roi.fulfillmentCostPerUnit <= 10000000 &&
+        roi.platformFeePercent is number && roi.platformFeePercent >= 0 && roi.platformFeePercent <= 100;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWebinar(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'subtitle',
+          'author',
+          'topic',
+          'audience',
+          'tone',
+          'durationMinutes',
+          'status',
+          'pillars',
+          'youtubeTitle',
+          'youtubeDescription',
+          'youtubeTags',
+          'linkedinTitle',
+          'linkedinCopy',
+          'scheduledAt',
+          'publishedYoutubeUrl',
+          'publishedLinkedinUrl',
+          'modulesCount',
+          'slidesCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'subtitle',
+          'author',
+          'topic',
+          'audience',
+          'tone',
+          'durationMinutes',
+          'status',
+          'pillars',
+          'coverImage',
+          'youtubeTitle',
+          'youtubeDescription',
+          'youtubeTags',
+          'linkedinTitle',
+          'linkedinCopy',
+          'scheduledAt',
+          'publishedYoutubeUrl',
+          'publishedLinkedinUrl',
+          'roiDefaults',
+          'modulesCount',
+          'slidesCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 160 &&
+        data.subtitle is string && data.subtitle.size() <= 260 &&
+        data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+        data.topic is string && data.topic.size() >= 3 && data.topic.size() <= 400 &&
+        data.audience is string && data.audience.size() <= 200 &&
+        data.tone is string && data.tone.size() <= 60 &&
+        data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
+        data.status in ['draft', 'recorded', 'scheduled', 'published'] &&
+        isValidBoundedStringList(data.pillars, 10) &&
+        (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 500)) &&
+        data.youtubeTitle is string && data.youtubeTitle.size() <= 140 &&
+        data.youtubeDescription is string && data.youtubeDescription.size() <= 5000 &&
+        isValidBoundedStringList(data.youtubeTags, 15) &&
+        data.linkedinTitle is string && data.linkedinTitle.size() <= 160 &&
+        data.linkedinCopy is string && data.linkedinCopy.size() <= 3000 &&
+        data.scheduledAt is string && data.scheduledAt.size() <= 60 &&
+        data.publishedYoutubeUrl is string && data.publishedYoutubeUrl.size() <= 500 &&
+        data.publishedLinkedinUrl is string && data.publishedLinkedinUrl.size() <= 500 &&
+        (!('roiDefaults' in data) || isValidRoiDefaults(data.roiDefaults)) &&
+        data.modulesCount is number && data.modulesCount >= 0 && data.modulesCount <= 50 &&
+        data.slidesCount is number && data.slidesCount >= 0 && data.slidesCount <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLessonModule(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'order',
+          'title',
+          'startMinute',
+          'durationMinutes',
+          'objective',
+          'keyPoints',
+          'interactionPrompt',
+          'deliverable',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'order',
+          'title',
+          'startMinute',
+          'durationMinutes',
+          'objective',
+          'keyPoints',
+          'interactionPrompt',
+          'deliverable',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        data.order is number && data.order >= 0 && data.order <= 100 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.startMinute is number && data.startMinute >= 0 && data.startMinute <= 300 &&
+        data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 180 &&
+        data.objective is string && data.objective.size() <= 600 &&
+        isValidBoundedStringList(data.keyPoints, 10) &&
+        data.interactionPrompt is string && data.interactionPrompt.size() <= 500 &&
+        data.deliverable is string && data.deliverable.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSlideItem(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'order',
+          'title',
+          'subtitle',
+          'layout',
+          'bullets',
+          'speakerNotes',
+          'scriptText',
+          'timestampRange',
+          'durationMinutes',
+          'cueNote',
+          'visualMetricLabel',
+          'visualMetricValue',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'order',
+          'title',
+          'subtitle',
+          'layout',
+          'bullets',
+          'speakerNotes',
+          'scriptText',
+          'timestampRange',
+          'durationMinutes',
+          'cueNote',
+          'visualMetricLabel',
+          'visualMetricValue',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        data.order is number && data.order >= 0 && data.order <= 100 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.subtitle is string && data.subtitle.size() <= 300 &&
+        data.layout in ['cover', 'bullets', 'comparison', 'formula', 'live-demo', 'pillars', 'qa', 'cta'] &&
+        isValidBoundedStringList(data.bullets, 8) &&
+        data.speakerNotes is string && data.speakerNotes.size() <= 1500 &&
+        data.scriptText is string && data.scriptText.size() <= 12000 &&
+        data.timestampRange is string && data.timestampRange.size() <= 40 &&
+        data.durationMinutes is number && data.durationMinutes >= 0.5 && data.durationMinutes <= 60 &&
+        data.cueNote is string && data.cueNote.size() <= 400 &&
+        data.visualMetricLabel is string && data.visualMetricLabel.size() <= 100 &&
+        data.visualMetricValue is string && data.visualMetricValue.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecordingMeta(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'durationSec',
+          'sizeBytes',
+          'mimeType',
+          'mode',
+          'notes',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'durationSec',
+          'sizeBytes',
+          'mimeType',
+          'mode',
+          'notes',
+          'createdAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 28800 &&
+        data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 5000000000 &&
+        data.mimeType is string && data.mimeType.size() <= 80 &&
+        data.mode is string && data.mode.size() <= 40 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Private User Profile (PII isolated to owner only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Webinars
+    match /webinars/{webinarId} {
+      allow get: if isValidId(webinarId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(webinarId) &&
+        isValidWebinar(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(webinarId) &&
+        isValidWebinar(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subtitle', 'author', 'topic', 'audience', 'tone',
+            'durationMinutes', 'pillars', 'coverImage', 'roiDefaults',
+            'modulesCount', 'slidesCount', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'youtubeTitle', 'youtubeDescription', 'youtubeTags',
+            'linkedinTitle', 'linkedinCopy', 'scheduledAt',
+            'publishedYoutubeUrl', 'publishedLinkedinUrl', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(webinarId) && existing().ownerId == request.auth.uid;
+
+      // Lesson Plan Modules Subcollection (Master Gate)
+      match /modules/{moduleId} {
+        allow get: if isValidId(webinarId) && isValidId(moduleId) && isWebinarOwner(webinarId);
+        allow list: if isWebinarOwner(webinarId);
+        allow create: if isVerified() &&
+          isValidId(webinarId) &&
+          isValidId(moduleId) &&
+          isValidLessonModule(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isWebinarOwner(webinarId);
+        allow update: if isVerified() &&
+          isValidId(webinarId) &&
+          isValidId(moduleId) &&
+          isValidLessonModule(incoming()) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'order', 'title', 'startMinute', 'durationMinutes', 'objective',
+            'keyPoints', 'interactionPrompt', 'deliverable', 'updatedAt'
+          ]) &&
+          isWebinarOwner(webinarId);
+        allow delete: if isVerified() && isValidId(webinarId) && isValidId(moduleId) && isWebinarOwner(webinarId);
+      }
+
+      // Presentation Slides & Synced Script Subcollection (Master Gate)
+      match /slides/{slideId} {
+        allow get: if isValidId(webinarId) && isValidId(slideId) && isWebinarOwner(webinarId);
+        allow list: if isWebinarOwner(webinarId);
+        allow create: if isVerified() &&
+          isValidId(webinarId) &&
+          isValidId(slideId) &&
+          isValidSlideItem(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isWebinarOwner(webinarId);
+        allow update: if isVerified() &&
+          isValidId(webinarId) &&
+          isValidId(slideId) &&
+          isValidSlideItem(incoming()) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'order', 'title', 'subtitle', 'layout', 'bullets', 'speakerNotes',
+            'scriptText', 'timestampRange', 'durationMinutes', 'cueNote',
+            'visualMetricLabel', 'visualMetricValue', 'updatedAt'
+          ]) &&
+          isWebinarOwner(webinarId);
+        allow delete: if isVerified() && isValidId(webinarId) && isValidId(slideId) && isWebinarOwner(webinarId);
+      }
+
+      // Local Recording Metadata Subcollection (Master Gate)
+      match /recordings/{recordingId} {
+        allow get: if isValidId(webinarId) && isValidId(recordingId) && isWebinarOwner(webinarId);
+        allow list: if isWebinarOwner(webinarId);
+        allow create: if isVerified() &&
+          isValidId(webinarId) &&
+          isValidId(recordingId) &&
+          isValidRecordingMeta(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isWebinarOwner(webinarId);
+        allow update: if isVerified() &&
+          isValidId(webinarId) &&
+          isValidId(recordingId) &&
+          isValidRecordingMeta(incoming()) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes']) &&
+          isWebinarOwner(webinarId);
+        allow delete: if isVerified() && isValidId(webinarId) && isValidId(recordingId) && isWebinarOwner(webinarId);
+      }
+    }
+  }
+}

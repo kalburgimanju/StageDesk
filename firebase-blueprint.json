@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated studio user profile containing account identity and email.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Webinar": {
+      "title": "Webinar",
+      "description": "A webinar project with topic brief, publishing copy, ROI demo defaults, and status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 260 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "topic": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "audience": { "type": "string", "maxLength": 200 },
+        "tone": { "type": "string", "maxLength": 60 },
+        "durationMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "recorded", "scheduled", "published"] },
+        "pillars": { "type": "array", "description": "Up to 10 key agenda pillars." },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "youtubeTitle": { "type": "string", "maxLength": 140 },
+        "youtubeDescription": { "type": "string", "maxLength": 5000 },
+        "youtubeTags": { "type": "array", "description": "Up to 15 YouTube SEO tags." },
+        "linkedinTitle": { "type": "string", "maxLength": 160 },
+        "linkedinCopy": { "type": "string", "maxLength": 3000 },
+        "scheduledAt": { "type": "string", "maxLength": 60 },
+        "publishedYoutubeUrl": { "type": "string", "maxLength": 500 },
+        "publishedLinkedinUrl": { "type": "string", "maxLength": 500 },
+        "roiDefaults": { "type": "object", "description": "Default parameters for the live ROI demonstration." },
+        "modulesCount": { "type": "number" },
+        "slidesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "subtitle",
+        "author",
+        "topic",
+        "audience",
+        "tone",
+        "durationMinutes",
+        "status",
+        "pillars",
+        "youtubeTitle",
+        "youtubeDescription",
+        "youtubeTags",
+        "linkedinTitle",
+        "linkedinCopy",
+        "scheduledAt",
+        "publishedYoutubeUrl",
+        "publishedLinkedinUrl",
+        "modulesCount",
+        "slidesCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LessonModule": {
+      "title": "LessonModule",
+      "description": "A timed segment in a webinar lesson plan.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "order": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "startMinute": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "objective": { "type": "string", "maxLength": 600 },
+        "keyPoints": { "type": "array", "description": "Up to 10 teaching bullet points." },
+        "interactionPrompt": { "type": "string", "maxLength": 500 },
+        "deliverable": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "order",
+        "title",
+        "startMinute",
+        "durationMinutes",
+        "objective",
+        "keyPoints",
+        "interactionPrompt",
+        "deliverable",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SlideItem": {
+      "title": "SlideItem",
+      "description": "A presentation slide with synchronized speaker script and cue notes.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "order": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 300 },
+        "layout": { "type": "string", "enum": ["cover", "bullets", "comparison", "formula", "live-demo", "pillars", "qa", "cta"] },
+        "bullets": { "type": "array", "description": "Up to 8 slide bullets." },
+        "speakerNotes": { "type": "string", "maxLength": 1500 },
+        "scriptText": { "type": "string", "maxLength": 12000 },
+        "timestampRange": { "type": "string", "maxLength": 40 },
+        "durationMinutes": { "type": "number" },
+        "cueNote": { "type": "string", "maxLength": 400 },
+        "visualMetricLabel": { "type": "string", "maxLength": 100 },
+        "visualMetricValue": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "order",
+        "title",
+        "subtitle",
+        "layout",
+        "bullets",
+        "speakerNotes",
+        "scriptText",
+        "timestampRange",
+        "durationMinutes",
+        "cueNote",
+        "visualMetricLabel",
+        "visualMetricValue",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecordingMeta": {
+      "title": "RecordingMeta",
+      "description": "Metadata for a locally recorded webinar video take.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "durationSec": { "type": "number" },
+        "sizeBytes": { "type": "number" },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "mode": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "durationSec", "sizeBytes", "mimeType", "mode", "notes", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile containing PII, readable and writable only by the owner."
+    },
+    "/webinars/{webinarId}": {
+      "schema": { "$ref": "#/entities/Webinar" },
+      "description": "Webinar projects owned by individual authenticated creators."
+    },
+    "/webinars/{webinarId}/modules/{moduleId}": {
+      "schema": { "$ref": "#/entities/LessonModule" },
+      "description": "Timed lesson-plan modules synced to parent webinar owner."
+    },
+    "/webinars/{webinarId}/slides/{slideId}": {
+      "schema": { "$ref": "#/entities/SlideItem" },
+      "description": "Presentation slides and synced 60-minute script segments for each webinar."
+    },
+    "/webinars/{webinarId}/recordings/{recordingId}": {
+      "schema": { "$ref": "#/entities/RecordingMeta" },
+      "description": "Metadata records for locally captured webinar video takes."
+    }
+  }
+}

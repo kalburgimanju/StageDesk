@@ -1,0 +1,6 @@
+{
+  "name": "StageDesk",
+  "description": "Webinar studio and lesson-plan generator for 60-minute scripts, slide decks, live ROI demos, in-browser recording, and YouTube or LinkedIn event publishing.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
